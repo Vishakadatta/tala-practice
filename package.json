@@ -25,6 +25,6 @@
     "playwright-core": "^1.65.1"
   },
   "overrides": {
-    "minimatch": "11.0.5"
+    "minimatch": "11.0.13"
   }
 }

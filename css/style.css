@@ -55,6 +55,7 @@ body {
 }
 .tala-list {
   list-style: none;
+  position: relative;
 }
 .tala-list li {
   padding: 0.35rem 1rem;
@@ -85,6 +86,17 @@ body {
 .tala-list li.tala-group-header:first-child {
   border-top: none;
   margin-top: 0;
+}
+
+/* Tala pill highlight */
+.tala-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(194, 54, 22, 0.08);
+  pointer-events: none;
+  transition: transform 220ms ease-out, height 220ms ease-out;
+  will-change: transform;
 }
 
 /* Main */
@@ -119,6 +131,31 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.canvas-wrap canvas.is-ready {
+  opacity: 1;
+}
+.canvas-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--text-light);
+  transition: opacity 250ms ease;
+  pointer-events: none;
+}
+.canvas-placeholder.is-faded {
+  opacity: 0;
+}
+.canvas-placeholder.is-error {
+  color: var(--accent-red);
+  font-style: normal;
 }
 #reset-view {
   position: absolute;
@@ -316,6 +353,160 @@ input[type="range"] {
 }
 .about-link a:hover {
   text-decoration: underline;
+}
+
+/* Segmented control */
+.seg-control {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.seg-legend {
+  font-size: 0.75rem;
+  color: var(--text-light);
+  margin-bottom: 0.2rem;
+}
+.seg-track {
+  display: flex;
+  position: relative;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+}
+.seg-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: rgba(194, 54, 22, 0.1);
+  pointer-events: none;
+  transition: transform 220ms ease-out;
+  will-change: transform;
+}
+.seg-option {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.15rem;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  text-align: center;
+}
+.seg-option + .seg-option {
+  border-left: 1px solid var(--rule);
+}
+.seg-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.seg-option input[type="radio"]:focus-visible ~ .seg-num {
+  outline: 2px solid var(--accent-red);
+  outline-offset: 1px;
+}
+.seg-num {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--text);
+}
+.seg-name {
+  font-family: var(--font-sans);
+  font-size: 0.5rem;
+  color: var(--text-light);
+  line-height: 1;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.seg-option:has(input:checked) .seg-num {
+  color: var(--accent-red);
+  font-weight: 600;
+}
+.seg-option:has(input:checked) .seg-name {
+  color: var(--accent-red);
+}
+
+/* Toggle switch */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  font-size: 0.75rem;
+  color: var(--text-light);
+}
+.toggle-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.toggle-track {
+  position: relative;
+  width: 28px;
+  height: 14px;
+  background: var(--rule);
+  flex-shrink: 0;
+  transition: background 200ms ease-out;
+}
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  background: var(--text-light);
+  transition: transform 200ms ease-out, background 200ms ease-out;
+}
+.toggle-track.is-sliding::after {
+  transform: scaleX(1.2);
+}
+.toggle-input:checked + .toggle-track {
+  background: var(--accent-red);
+}
+.toggle-input:checked + .toggle-track::after {
+  transform: translateX(14px);
+  background: #fff;
+}
+.toggle-input:checked + .toggle-track.is-sliding::after {
+  transform: translateX(14px) scaleX(1.2);
+}
+.toggle-input:focus-visible + .toggle-track {
+  outline: 2px solid var(--accent-red);
+  outline-offset: 2px;
+}
+.toggle-text {
+  user-select: none;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .tala-pill,
+  .seg-pill,
+  .toggle-track::after,
+  .toggle-track,
+  .canvas-wrap canvas,
+  .canvas-placeholder {
+    transition-duration: 0s;
+  }
+  .toggle-track.is-sliding::after,
+  .toggle-input:checked + .toggle-track.is-sliding::after {
+    transform: none;
+  }
+  .toggle-input:checked + .toggle-track.is-sliding::after {
+    transform: translateX(14px);
+  }
 }
 
 /* Narrow viewport: sidebar hidden by default, .open shows it */

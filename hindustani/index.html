@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
   <script type="importmap">
   {
     "imports": {
@@ -45,6 +45,7 @@
     </header>
 
     <div id="canvas-wrap" class="canvas-wrap">
+      <div id="canvas-placeholder" class="canvas-placeholder">Loading hand models…</div>
       <canvas id="scene"></canvas>
       <button id="reset-view" class="btn-small">Reset view</button>
     </div>
@@ -63,21 +64,27 @@
         <button class="btn-small tempo-btn" data-delta="5">+5</button>
       </div>
       <div class="control-row">
-        <label class="control-label">Subdivisions
-          <select id="nadai-select">
-            <option value="1" selected>Off</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-          </select>
-        </label>
+        <fieldset class="seg-control" id="nadai-seg" role="radiogroup" aria-label="Subdivisions">
+          <legend class="seg-legend">Subdivisions</legend>
+          <div class="seg-track">
+            <div class="seg-pill" aria-hidden="true"></div>
+            <label class="seg-option"><input type="radio" name="nadai" value="1" checked><span class="seg-num">Off</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="2"><span class="seg-num">2</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="3"><span class="seg-num">3</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="4"><span class="seg-num">4</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="5"><span class="seg-num">5</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="6"><span class="seg-num">6</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="7"><span class="seg-num">7</span></label>
+          </div>
+        </fieldset>
         <label class="control-label">Volume
           <input type="range" id="volume" min="0" max="100" value="90">
         </label>
-        <button id="btn-hide-hands" class="btn-small">Hide hands</button>
+        <label class="toggle">
+          <input type="checkbox" id="hands-toggle" class="toggle-input" checked>
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-text">Hands</span>
+        </label>
       </div>
     </div>
 
@@ -89,6 +96,6 @@
     </footer>
   </main>
 
-  <script type="module" src="js/ui.js?v=4"></script>
+  <script type="module" src="js/ui.js?v=5"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
   <script type="importmap">
   {
     "imports": {
@@ -41,6 +41,7 @@
     </header>
 
     <div id="canvas-wrap" class="canvas-wrap">
+      <div id="canvas-placeholder" class="canvas-placeholder">Loading hand models…</div>
       <canvas id="scene"></canvas>
       <button id="reset-view" class="btn-small">Reset view</button>
     </div>
@@ -58,22 +59,30 @@
         <button class="btn-small tempo-btn" data-delta="5">+5</button>
       </div>
       <div class="control-row">
-        <label class="control-label">Nadai
-          <select id="nadai-select">
-            <option value="3">Tisra (3)</option>
-            <option value="4" selected>Chatusra (4)</option>
-            <option value="5">Khanda (5)</option>
-            <option value="7">Misra (7)</option>
-            <option value="9">Sankeerna (9)</option>
-          </select>
-        </label>
-        <label id="kalai-label" class="control-label is-hidden">
-          <input type="checkbox" id="kalai-toggle"> 2-Kalai
+        <fieldset class="seg-control" id="nadai-seg" role="radiogroup" aria-label="Nadai">
+          <legend class="seg-legend">Nadai</legend>
+          <div class="seg-track">
+            <div class="seg-pill" aria-hidden="true"></div>
+            <label class="seg-option"><input type="radio" name="nadai" value="3"><span class="seg-num">3</span><span class="seg-name">Tisra</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="4" checked><span class="seg-num">4</span><span class="seg-name">Chatusra</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="5"><span class="seg-num">5</span><span class="seg-name">Khanda</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="7"><span class="seg-num">7</span><span class="seg-name">Misra</span></label>
+            <label class="seg-option"><input type="radio" name="nadai" value="9"><span class="seg-num">9</span><span class="seg-name">Sankeerna</span></label>
+          </div>
+        </fieldset>
+        <label id="kalai-label" class="toggle is-hidden">
+          <input type="checkbox" id="kalai-toggle" class="toggle-input">
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-text">2-Kalai</span>
         </label>
         <label class="control-label">Volume
           <input type="range" id="volume" min="0" max="100" value="70">
         </label>
-        <button id="btn-hide-hands" class="btn-small">Hide hands</button>
+        <label class="toggle">
+          <input type="checkbox" id="hands-toggle" class="toggle-input" checked>
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-text">Hands</span>
+        </label>
       </div>
     </div>
 
@@ -85,6 +94,6 @@
     </footer>
   </main>
 
-  <script type="module" src="js/ui.js?v=4"></script>
+  <script type="module" src="js/ui.js?v=5"></script>
 </body>
 </html>

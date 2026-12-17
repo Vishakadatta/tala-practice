@@ -1,5 +1,5 @@
-import { expandTala } from './talas.js?v=4';
-import { playSound, getContext } from './audio.js?v=4';
+import { expandTala } from './talas.js?v=5';
+import { playSound, getContext } from './audio.js?v=5';
 
 let running = false;
 let currentTala = null;

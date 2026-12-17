@@ -1,38 +1,97 @@
-// Keep ?v= identical everywhere and raise it with each release: npm run check enforces this.
-import { TALAS, expandTala } from './talas.js?v=4';
-import * as hands from './hands.js?v=4';
-import * as engine from './engine.js?v=4';
-import { initAudio, getContext, setVolume } from './audio.js?v=4';
+import { TALAS, expandTala } from './talas.js?v=5';
+import * as engine from './engine.js?v=5';
+import { initAudio, getContext, setVolume } from './audio.js?v=5';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
 let currentTala = null;
 let playing = false;
+let handsLoaded = false;
+
+const handsStub = {
+  init() { return Promise.reject(new Error('hands module unavailable')); },
+  setPose() {}, schedulePose() {}, settle() {},
+  setClock() {}, resize() {}, setVisible() {}, resetView() {},
+  isReady() { return false; },
+};
+let hands = handsStub;
+
+function getNadaiValue() {
+  const checked = $('input[name="nadai"]:checked');
+  return checked ? parseInt(checked.value) : 4;
+}
+
+function updateSegPill(fieldset) {
+  const options = [...fieldset.querySelectorAll('.seg-option')];
+  const checked = fieldset.querySelector('input:checked');
+  if (!checked) return;
+  const index = options.indexOf(checked.closest('.seg-option'));
+  const pill = fieldset.querySelector('.seg-pill');
+  const count = options.length;
+  pill.style.width = `${100 / count}%`;
+  pill.style.transform = `translateX(${index * 100}%)`;
+}
+
+function updateTalaPill() {
+  const list = $('#tala-list');
+  const pill = list.querySelector('.tala-pill');
+  const active = list.querySelector('li.active');
+  if (!pill || !active) {
+    if (pill) pill.style.opacity = '0';
+    return;
+  }
+  pill.style.height = `${active.offsetHeight}px`;
+  pill.style.transform = `translateY(${active.offsetTop}px)`;
+  pill.style.opacity = '1';
+}
+
+function animateToggle(track) {
+  track.classList.add('is-sliding');
+  setTimeout(() => track.classList.remove('is-sliding'), 120);
+}
 
 async function boot() {
   const canvas = $('#scene');
   const wrap = $('#canvas-wrap');
-
-  await hands.init(canvas);
-
-  const ro = new ResizeObserver(() => {
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
-    hands.resize(w, h);
-  });
-  ro.observe(wrap);
+  const placeholder = $('#canvas-placeholder');
 
   buildSidebar();
   wireControls();
-
   selectTala(TALAS[0]);
+
+  $('#btn-start').disabled = true;
+
+  try {
+    hands = await import('./hands.js?v=5');
+    await hands.init(canvas);
+    handsLoaded = true;
+    const ro = new ResizeObserver(() => {
+      hands.resize(wrap.clientWidth, wrap.clientHeight);
+    });
+    ro.observe(wrap);
+    hands.setPose('REST');
+  } catch (err) {
+    console.error('Hand models failed to load:', err);
+    if (hands === handsStub) hands = handsStub;
+    placeholder.textContent = 'Hand models could not load.';
+    placeholder.classList.add('is-error');
+  }
+
+  canvas.classList.add('is-ready');
+  if (!placeholder.classList.contains('is-error')) {
+    placeholder.classList.add('is-faded');
+  }
+  $('#btn-start').disabled = false;
 }
 
 function buildSidebar() {
   const list = $('#tala-list');
 
-  // Group talas by their family group label
+  const pill = document.createElement('div');
+  pill.className = 'tala-pill';
+  list.appendChild(pill);
+
   let currentGroup = null;
   for (const tala of TALAS) {
     const g = tala.group || '';
@@ -52,10 +111,12 @@ function buildSidebar() {
 
   $('#sidebar-toggle').addEventListener('click', () => {
     $('#sidebar').classList.toggle('open');
+    setTimeout(updateTalaPill, 220);
   });
+
+  window.addEventListener('resize', updateTalaPill);
 }
 
-/** Close sidebar on narrow viewports after a tala is chosen. */
 function collapseSidebarOnMobile() {
   if (window.innerWidth <= 768) {
     $('#sidebar').classList.remove('open');
@@ -70,6 +131,7 @@ function selectTala(tala) {
   $$('#tala-list li').forEach(li => {
     li.classList.toggle('active', li.dataset.id === tala.id);
   });
+  updateTalaPill();
 
   const name = tala.common !== tala.name
     ? `${tala.name} (${tala.common})`
@@ -87,8 +149,7 @@ function selectTala(tala) {
   buildAngaStrip(tala);
   engine.setTala(tala);
 
-  $('#btn-start').disabled = false;
-  hands.setPose('REST');
+  if (handsLoaded) hands.setPose('REST');
 }
 
 function buildAngaStrip(tala) {
@@ -126,7 +187,7 @@ function buildAngaStrip(tala) {
     num.textContent = beat.index + 1;
     cell.appendChild(num);
 
-    const nadai = parseInt($('#nadai-select').value) || 4;
+    const nadai = getNadaiValue();
     const dots = document.createElement('div');
     dots.className = 'sub-dots';
     for (let i = 1; i < nadai; i++) {
@@ -143,11 +204,8 @@ function buildAngaStrip(tala) {
 function scheduleUI(beatIndex, beat, time) {
   const ctx = getContext();
   if (!ctx) return;
-  // The hand's contact lands exactly on the audio time of this beat.
   const poseOf = b => (b.gesture === 'NONE' ? 'REST' : b.gesture);
   hands.schedulePose(poseOf(beat), time);
-  // Also tell the hand the following beat now, so it rises and travels the whole
-  // beat instead of waiting for the audio scheduler's short lookahead.
   const beats = engine.getBeats();
   hands.schedulePose(poseOf(beats[(beatIndex + 1) % beats.length]), time + 60 / engine.getBpm(), true);
   const delay = Math.max(0, (time - ctx.currentTime) * 1000);
@@ -195,9 +253,12 @@ function wireControls() {
     });
   });
 
-  $('#nadai-select').addEventListener('change', e => {
+  const nadaiSeg = $('#nadai-seg');
+  updateSegPill(nadaiSeg);
+  nadaiSeg.addEventListener('change', e => {
     engine.setNadai(parseInt(e.target.value));
     if (currentTala) buildAngaStrip(currentTala);
+    updateSegPill(nadaiSeg);
   });
 
   $('#volume').addEventListener('input', e => {
@@ -205,6 +266,8 @@ function wireControls() {
   });
 
   $('#kalai-toggle').addEventListener('change', e => {
+    animateToggle(e.target.nextElementSibling);
+    if (playing) stopPlayback();
     engine.setKalai(e.target.checked ? 2 : 1);
     if (currentTala) {
       buildAngaStrip(currentTala);
@@ -212,11 +275,9 @@ function wireControls() {
     }
   });
 
-  let handsVisible = true;
-  $('#btn-hide-hands').addEventListener('click', () => {
-    handsVisible = !handsVisible;
-    hands.setVisible(handsVisible);
-    $('#btn-hide-hands').textContent = handsVisible ? 'Hide hands' : 'Show hands';
+  $('#hands-toggle').addEventListener('change', e => {
+    animateToggle(e.target.nextElementSibling);
+    hands.setVisible(e.target.checked);
   });
 
   $('#reset-view').addEventListener('click', () => hands.resetView());
@@ -228,7 +289,6 @@ function wireControls() {
     }
   });
 
-  // Developer aid: add ?debug to the URL, then keys 0-7 show each pose.
   if (location.search.includes('debug')) {
     const poses = ['REST', 'CLAP', 'FINGER_LITTLE', 'FINGER_RING', 'FINGER_MIDDLE',
       'FINGER_INDEX', 'FINGER_THUMB', 'WAVE'];

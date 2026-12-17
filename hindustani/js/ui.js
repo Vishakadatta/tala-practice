@@ -1,9 +1,6 @@
-// Keep ?v= identical everywhere and raise it with each release: a browser may otherwise
-// mix cached old modules with new ones. npm run check enforces this.
-import { TALAS, expandTala } from './talas.js?v=4';
-import * as hands from '../../js/hands.js?v=4';
-import * as engine from './engine.js?v=4';
-import { initAudio, getContext, setVolume, loadSamples } from './audio.js?v=4';
+import { TALAS, expandTala } from './talas.js?v=5';
+import * as engine from './engine.js?v=5';
+import { initAudio, getContext, setVolume, loadSamples } from './audio.js?v=5';
 
 const LOAD_ERROR = 'Tabla sounds could not load. Check your connection and press Start again.';
 const BLOCKED_ERROR = 'The browser is blocking sound. Press Stop, then Start again.';
@@ -14,27 +11,48 @@ const $$ = s => document.querySelectorAll(s);
 
 let currentTala = null;
 let playing = false;
+let handsLoaded = false;
 
-async function boot() {
-  const canvas = $('#scene');
-  const wrap = $('#canvas-wrap');
+const handsStub = {
+  init() { return Promise.reject(new Error('hands module unavailable')); },
+  setPose() {}, schedulePose() {}, settle() {},
+  setClock() {}, resize() {}, setVisible() {}, resetView() {},
+  isReady() { return false; },
+};
+let hands = handsStub;
 
-  const samplesLoaded = loadSamples().catch(err => {
-    console.error('Tabla samples failed to load:', err);
-    showSoundError(LOAD_ERROR);
-  });
-  await Promise.all([hands.init(canvas), samplesLoaded]);
+function getNadaiValue() {
+  const checked = $('input[name="nadai"]:checked');
+  return checked ? parseInt(checked.value) : 1;
+}
 
-  const ro = new ResizeObserver(() => {
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
-    hands.resize(w, h);
-  });
-  ro.observe(wrap);
+function updateSegPill(fieldset) {
+  const options = [...fieldset.querySelectorAll('.seg-option')];
+  const checked = fieldset.querySelector('input:checked');
+  if (!checked) return;
+  const index = options.indexOf(checked.closest('.seg-option'));
+  const pill = fieldset.querySelector('.seg-pill');
+  const count = options.length;
+  pill.style.width = `${100 / count}%`;
+  pill.style.transform = `translateX(${index * 100}%)`;
+}
 
-  buildSidebar();
-  wireControls();
-  selectTala(TALAS[0]);
+function updateTalaPill() {
+  const list = $('#tala-list');
+  const pill = list.querySelector('.tala-pill');
+  const active = list.querySelector('li.active');
+  if (!pill || !active) {
+    if (pill) pill.style.opacity = '0';
+    return;
+  }
+  pill.style.height = `${active.offsetHeight}px`;
+  pill.style.transform = `translateY(${active.offsetTop}px)`;
+  pill.style.opacity = '1';
+}
+
+function animateToggle(track) {
+  track.classList.add('is-sliding');
+  setTimeout(() => track.classList.remove('is-sliding'), 120);
 }
 
 function textSpan(className, text) {
@@ -44,8 +62,58 @@ function textSpan(className, text) {
   return span;
 }
 
+async function boot() {
+  const canvas = $('#scene');
+  const wrap = $('#canvas-wrap');
+  const placeholder = $('#canvas-placeholder');
+
+  buildSidebar();
+  wireControls();
+
+  const samplesLoaded = loadSamples().catch(err => {
+    console.error('Tabla samples failed to load:', err);
+    showSoundError(LOAD_ERROR);
+  });
+
+  selectTala(TALAS[0]);
+
+  $('#btn-start').disabled = true;
+
+  let handsOk = false;
+  try {
+    hands = await import('../../js/hands.js?v=5');
+    await Promise.all([hands.init(canvas), samplesLoaded]);
+    handsOk = true;
+  } catch (err) {
+    console.error('Hand models failed to load:', err);
+    if (!handsOk) hands = handsStub;
+  }
+
+  if (handsOk) {
+    handsLoaded = true;
+    const ro = new ResizeObserver(() => {
+      hands.resize(wrap.clientWidth, wrap.clientHeight);
+    });
+    ro.observe(wrap);
+    hands.setPose('REST');
+  } else if (!handsLoaded) {
+    placeholder.textContent = 'Hand models could not load.';
+    placeholder.classList.add('is-error');
+  }
+
+  canvas.classList.add('is-ready');
+  if (!placeholder.classList.contains('is-error')) {
+    placeholder.classList.add('is-faded');
+  }
+  $('#btn-start').disabled = false;
+}
+
 function buildSidebar() {
   const list = $('#tala-list');
+
+  const pill = document.createElement('div');
+  pill.className = 'tala-pill';
+  list.appendChild(pill);
 
   for (const tala of TALAS) {
     const li = document.createElement('li');
@@ -57,7 +125,10 @@ function buildSidebar() {
 
   $('#sidebar-toggle').addEventListener('click', () => {
     $('#sidebar').classList.toggle('open');
+    setTimeout(updateTalaPill, 220);
   });
+
+  window.addEventListener('resize', updateTalaPill);
 }
 
 function collapseSidebarOnMobile() {
@@ -73,6 +144,7 @@ function selectTala(tala) {
   $$('#tala-list li').forEach(li => {
     li.classList.toggle('active', li.dataset.id === tala.id);
   });
+  updateTalaPill();
 
   $('#tala-name').textContent = `${tala.name}`;
   $('#tala-name-hi').textContent = tala.nameHi;
@@ -92,8 +164,7 @@ function selectTala(tala) {
   buildBeatStrip(tala);
   engine.setTala(tala);
 
-  $('#btn-start').disabled = false;
-  hands.setPose('REST');
+  if (handsLoaded) hands.setPose('REST');
 }
 
 function buildBeatStrip(tala) {
@@ -140,7 +211,7 @@ function buildBeatStrip(tala) {
     bol.textContent = beat.bol;
     cell.appendChild(bol);
 
-    const nadai = parseInt($('#nadai-select').value) || 4;
+    const nadai = getNadaiValue();
     const dots = document.createElement('div');
     dots.className = 'sub-dots';
     for (let i = 1; i < nadai; i++) {
@@ -183,7 +254,6 @@ function showSoundError(message) {
 }
 
 async function startPlayback() {
-  // initAudio must run before any await so it stays inside the tap, which iOS requires.
   const ctx = initAudio();
   const button = $('#btn-start');
   button.disabled = true;
@@ -233,20 +303,21 @@ function wireControls() {
     });
   });
 
-  $('#nadai-select').addEventListener('change', e => {
+  const nadaiSeg = $('#nadai-seg');
+  updateSegPill(nadaiSeg);
+  nadaiSeg.addEventListener('change', e => {
     engine.setNadai(parseInt(e.target.value));
     if (currentTala) buildBeatStrip(currentTala);
+    updateSegPill(nadaiSeg);
   });
 
   $('#volume').addEventListener('input', e => {
     setVolume(parseFloat(e.target.value) / 100);
   });
 
-  let handsVisible = true;
-  $('#btn-hide-hands').addEventListener('click', () => {
-    handsVisible = !handsVisible;
-    hands.setVisible(handsVisible);
-    $('#btn-hide-hands').textContent = handsVisible ? 'Hide hands' : 'Show hands';
+  $('#hands-toggle').addEventListener('change', e => {
+    animateToggle(e.target.nextElementSibling);
+    hands.setVisible(e.target.checked);
   });
 
   $('#reset-view').addEventListener('click', () => hands.resetView());
